@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON Formatter — Format, Validate &amp; Minify</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 24px; max-width: 960px; margin-inline: auto; line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  p.sub { color: #666; margin: 0 0 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  button { padding: 8px 14px; border: 1px solid #888; border-radius: 6px; background: #f4f4f4; cursor: pointer; font-size: 0.95rem; }
+  button:hover { background: #e8e8e8; }
+  button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+  button.primary:hover { background: #1d4ed8; }
+  textarea { width: 100%; min-height: 260px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9rem; padding: 10px; border: 1px solid #999; border-radius: 6px; resize: vertical; }
+  #status { min-height: 1.4em; font-weight: 600; margin-top: 10px; }
+  #status.ok { color: #15803d; }
+  #status.err { color: #b91c1c; }
+  .meta { color: #666; font-size: 0.85rem; }
+  @media (prefers-color-scheme: dark) { button { background: #222; color: #eee; } button:hover { background: #333; } p.sub, .meta { color: #aaa; } }
+</style>
+</head>
+<body>
+<h1>JSON Formatter</h1>
+<p class="sub">Paste JSON below to format, validate, minify, or sort its keys — everything runs locally in your browser, nothing is uploaded.</p>
+
+<div class="row">
+  <button class="primary" id="btnFormat">Format</button>
+  <button id="btnMinify">Minify</button>
+  <button id="btnSort">Sort keys</button>
+  <button id="btnValidate">Validate</button>
+  <button id="btnCopy">Copy output</button>
+  <button id="btnClear">Clear</button>
+  <button id="btnSample">Load sample</button>
+</div>
+
+<textarea id="input" spellcheck="false" placeholder='{"name": "example", "tags": ["a", "b"], "nested": {"count": 3}}'></textarea>
+<div id="status"></div>
+<p class="meta" id="meta"></p>
+
+<script>
+const $ = id => document.getElementById(id);
+const input = $("input"), statusEl = $("status"), metaEl = $("meta");
+
+function parse() {
+  const raw = input.value.trim();
+  if (!raw) throw new Error("Input is empty — paste some JSON first.");
+  try {
+    return { value: JSON.parse(raw), raw };
+  } catch (e) {
+    throw new Error("Invalid JSON: " + e.message);
+  }
+}
+
+function showOk(msg, value) {
+  statusEl.textContent = "✓ " + msg;
+  statusEl.className = "ok";
+  metaEl.textContent = value === undefined ? "" : describe(value);
+}
+
+function showErr(e) {
+  statusEl.textContent = "✗ " + e.message;
+  statusEl.className = "err";
+  metaEl.textContent = "";
+}
+
+function describe(value) {
+  const keys = value && typeof value === "object"
+    ? (Array.isArray(value) ? value.length + " item(s)" : Object.keys(value).length + " key(s)")
+    : "scalar";
+  return "Parsed OK — " + (Array.isArray(value) ? "array, " : typeof value + ", ") + keys + ".";
+}
+
+function sortDeep(value) {
+  if (Array.isArray(value)) return value.map(sortDeep);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value).sort().map(k => [k, sortDeep(value[k])])
+    );
+  }
+  return value;
+}
+
+$("btnFormat").onclick = () => {
+  try { const { value } = parse(); input.value = JSON.stringify(value, null, 2); showOk("Formatted with 2-space indent.", value); }
+  catch (e) { showErr(e); }
+};
+$("btnMinify").onclick = () => {
+  try { const { value } = parse(); input.value = JSON.stringify(value); showOk("Minified — all whitespace removed.", value); }
+  catch (e) { showErr(e); }
+};
+$("btnSort").onclick = () => {
+  try { const { value } = parse(); const sorted = sortDeep(value); input.value = JSON.stringify(sorted, null, 2); showOk("Keys sorted alphabetically (recursively).", sorted); }
+  catch (e) { showErr(e); }
+};
+$("btnValidate").onclick = () => {
+  try { const { value } = parse(); showOk("Valid JSON.", value); }
+  catch (e) { showErr(e); }
+};
+$("btnCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(input.value); statusEl.textContent = "✓ Copied to clipboard."; statusEl.className = "ok"; }
+  catch (e) { showErr(new Error("Copy failed: " + e.message)); }
+};
+$("btnClear").onclick = () => { input.value = ""; statusEl.textContent = ""; metaEl.textContent = ""; input.focus(); };
+$("btnSample").onclick = () => {
+  input.value = JSON.stringify({ name: "json-formatter", version: "1.0.0", features: ["format", "minify", "sort keys", "validate"], author: { name: "ruige7", active: true } }, null, 2);
+  statusEl.textContent = ""; metaEl.textContent = "";
+};
+</script>
+</body>
+</html>
